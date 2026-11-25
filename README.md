@@ -115,6 +115,14 @@ go test ./...
 Every variable is documented in [.env.example](.env.example). Required:
 `DATABASE_URL`, `COVERAGE_LEDGER_ID`, `REPORTER_REGISTRY_ID`.
 
+The poster secret and the database password can come from a secrets backend
+instead of the environment. Set `SECRETS_PROVIDER=ssm` (AWS Systems Manager
+Parameter Store) or `gcp` (GCP Secret Manager) and name the parameter or secret
+in `SUPPLY_POSTER_SECRET_NAME` and `DATABASE_PASSWORD_SECRET_NAME`; both are
+fetched once at startup and never logged. `env`, the default, reads
+`SUPPLY_POSTER_SECRET` and the password in `DATABASE_URL`, and either credential
+falls back to its environment variable when its `*_SECRET_NAME` is empty.
+
 `NETWORK` selects a preset (`testnet`, the default, `mainnet` or `standalone`)
 that supplies defaults for `STELLAR_RPC_URL`, `HORIZON_URL` and
 `STELLAR_NETWORK_PASSPHRASE`. Setting any of those three overrides the preset.
@@ -144,8 +152,9 @@ To build the image locally instead, replace the `image:` line in
 `docker-compose.yml` with `build: .` and run `docker compose up --build`.
 
 The image is multi-stage (`golang:1.27-bookworm` → `gcr.io/distroless/static-debian12`)
-and stays well under 30 MB. Leave `SUPPLY_POSTER_SECRET` empty in
-`docker-compose.yml` for a read-only run.
+and is around 35 MB; most of that is the AWS and GCP SDKs behind
+`SECRETS_PROVIDER`. Leave `SUPPLY_POSTER_SECRET` empty in `docker-compose.yml`
+for a read-only run.
 
 The binary includes a `healthcheck` subcommand used by the Docker
 `HEALTHCHECK` instruction and by the Compose file. It requests `/healthz` on
@@ -159,7 +168,8 @@ plimsoll-indexer healthcheck
 
 [render.yaml](render.yaml) defines a Render web service plus a Postgres
 database in the same region, connected over the internal URL. Set
-`SUPPLY_POSTER_SECRET` in the Render dashboard; it is never committed.
+`SUPPLY_POSTER_SECRET` in the Render dashboard, or point `SECRETS_PROVIDER` at
+a secrets backend (see [.env.example](.env.example)); it is never committed.
 
 On Render the indexer requests its own `/healthz` every 10 minutes
 (`KEEP_AWAKE_URL`, derived from `RENDER_EXTERNAL_URL`), so the free tier does
